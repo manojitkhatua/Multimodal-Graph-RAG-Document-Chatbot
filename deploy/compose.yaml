@@ -1,0 +1,25 @@
+services:
+  chatbot-api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: multimodal-graph-rag-chatbot
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      API_HOST: 0.0.0.0
+      API_PORT: "8000"
+      DATA_RAW_DIR: /app/data/raw
+      DATA_PROCESSED_DIR: /app/data/processed
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ../data/raw:/app/data/raw
+      - ../data/processed:/app/data/processed
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

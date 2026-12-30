@@ -1,0 +1,32 @@
+# Secrets and environment
+.env
+.env.*
+!.env.example
+
+# Version control and agent configs
+.git
+.gitignore
+.agents
+AGENTS.md
+
+# Python and virtual environments
+__pycache__
+*.py[cod]
+*.egg-info
+.venv
+venv
+chatbotenv
+.pytest_cache
+.ruff_cache
+.mypy_cache
+
+# Local data and tests
+data/raw/*
+data/processed/*
+tests
+
+# IDE and OS
+.vscode
+.idea
+.DS_Store
+Thumbs.db
