@@ -29,13 +29,20 @@ class Settings(BaseSettings):
     max_query_length: int = 2000
     max_upload_size_bytes: int = 10 * 1024 * 1024
 
-    # Stack selections (wired as providers are chosen)
+    # Stack selections (100% local setup)
     parser_backend: str = "mineru"
     rag_framework: str = "llamaindex"
     vector_store_backend: str = "placeholder"
     graph_store_backend: str = "in_memory"
-    llm_provider: str = "placeholder"
-    device: str = "cpu"
+    llm_provider: str = "ollama"
+    device: str = "cuda"
+
+    # Local Ollama settings
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_vlm_model: str = "qwen3.5:4b"
+    ollama_embed_model: str = "nomic-embed-text"
+    ollama_num_ctx: int = 4096
+    ollama_timeout_sec: int = 120
 
 
 @lru_cache
