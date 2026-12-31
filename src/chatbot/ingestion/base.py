@@ -51,8 +51,70 @@ def _map_block_type(raw_type: str) -> ContentBlockType:
     return ContentBlockType.TEXT
 
 
+def _try_pypdfium_fast_path(
+    source: Path,
+    *,
+    min_text_chars: int = 80,
+) -> list[ParsedBlock] | None:
+    """Extract clean text-only PDFs via pypdfium2; return None if MinerU is needed."""
+    if source.suffix.lower() != ".pdf":
+        return None
+
+    import pypdfium2 as pdfium
+    import pypdfium2.raw as pdfium_c
+
+    blocks: list[ParsedBlock] = []
+    doc = pdfium.PdfDocument(str(source))
+    try:
+        for page_num in range(1, len(doc) + 1):
+            page = doc[page_num - 1]
+            try:
+                if any(page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_IMAGE])):
+                    return None
+                tp = page.get_textpage()
+                try:
+                    raw_text = tp.get_text_range().strip()
+                finally:
+                    tp.close()
+                if len(raw_text) < min_text_chars:
+                    return None
+                clean_text = sanitize_untrusted_text(raw_text, max_length=200_000)
+                if not clean_text:
+                    return None
+                blocks.append(
+                    ParsedBlock(
+                        block_id=f"{source.stem}#p{page_num}#b0",
+                        source_file=source.name,
+                        page=page_num,
+                        block_type=ContentBlockType.TEXT,
+                        content=clean_text,
+                        metadata={
+                            "parser": "pypdfium2",
+                            "page_width": round(float(page.get_width()), 2),
+                            "page_height": round(float(page.get_height()), 2),
+                        },
+                    )
+                )
+            finally:
+                page.close()
+    finally:
+        doc.close()
+
+    return blocks or None
+
+
+def _save_blocks_json(blocks: list[ParsedBlock], output_dir: Path, stem: str) -> None:
+    """Write normalized blocks JSON strictly inside output_dir."""
+    out_dir = Path(output_dir).resolve(strict=False)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target = (out_dir / f"{stem}.blocks.json").resolve(strict=False)
+    target.relative_to(out_dir)
+    payload = [b.model_dump(mode="json") for b in blocks]
+    target.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
 class MinerUParser:
-    """Local MinerU 4.x adapter (zero remote API calls, lazy warm instance)."""
+    """Hybrid local parser: pypdfium2 fast-path for text PDFs, MinerU 4.x fallback."""
 
     def __init__(
         self,
@@ -62,12 +124,16 @@ class MinerUParser:
         image_analysis: bool = False,
         skip_boilerplate: bool = True,
         save_json: bool = True,
+        use_fast_path: bool = True,
+        min_text_chars: int = 80,
     ) -> None:
         self.tier = tier
         self.parse_mode = parse_mode
         self.image_analysis = image_analysis
         self.skip_boilerplate = skip_boilerplate
         self.save_json = save_json
+        self.use_fast_path = use_fast_path
+        self.min_text_chars = min_text_chars
         self._native: Any = None
 
     def _get_native(self) -> Any:
@@ -86,6 +152,13 @@ class MinerUParser:
         source = Path(file_path)
         if not source.is_file():
             raise FileNotFoundError(f"Source file not found: {source}")
+
+        if self.use_fast_path:
+            fast_blocks = _try_pypdfium_fast_path(source, min_text_chars=self.min_text_chars)
+            if fast_blocks is not None:
+                if self.save_json:
+                    _save_blocks_json(fast_blocks, output_dir, source.stem)
+                return fast_blocks
 
         result = self._get_native().parse(source)
         blocks: list[ParsedBlock] = []
@@ -112,6 +185,7 @@ class MinerUParser:
                         block_type=_map_block_type(raw_type),
                         content=clean_text,
                         metadata={
+                            "parser": "mineru",
                             "mineru_type": raw_type,
                             "bbox": list(data["bbox"]) if data.get("bbox") else None,
                             "index": idx,
@@ -122,12 +196,7 @@ class MinerUParser:
                 )
 
         if self.save_json:
-            out_dir = Path(output_dir).resolve(strict=False)
-            out_dir.mkdir(parents=True, exist_ok=True)
-            target = (out_dir / f"{source.stem}.blocks.json").resolve(strict=False)
-            target.relative_to(out_dir)
-            payload = [b.model_dump(mode="json") for b in blocks]
-            target.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+            _save_blocks_json(blocks, output_dir, source.stem)
 
         return blocks
 
@@ -176,3 +245,36 @@ def chunk_blocks(
                 break
 
     return chunks
+
+
+def parse_directory(
+    raw_dir: Path = Path("data/raw/english"),
+    output_dir: Path = Path("data/processed"),
+    *,
+    skip_existing: bool = True,
+) -> dict[str, int]:
+    """Batch-parse PDFs with checkpointing (fast-path + MinerU fallback)."""
+    parser = MinerUParser(use_fast_path=True, skip_boilerplate=True, save_json=True)
+    counts = {"fast": 0, "mineru": 0, "skipped": 0, "errors": 0}
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+
+    for pdf in sorted(Path(raw_dir).rglob("*.pdf")):
+        if skip_existing and (out / f"{pdf.stem}.blocks.json").is_file():
+            counts["skipped"] += 1
+            continue
+        try:
+            blocks = parser.parse(pdf, out)
+            if blocks and blocks[0].metadata.get("parser") == "pypdfium2":
+                counts["fast"] += 1
+            else:
+                counts["mineru"] += 1
+        except Exception as exc:
+            counts["errors"] += 1
+            print(f"ERR {pdf.name}: {type(exc).__name__}: {exc}", flush=True)
+
+    return counts
+
+
+if __name__ == "__main__":
+    print(parse_directory(), flush=True)

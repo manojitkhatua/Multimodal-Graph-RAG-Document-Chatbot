@@ -56,6 +56,7 @@ def test_ollama_vision_encodes_image_and_sets_json_mode(tmp_path: Path) -> None:
     out = llm.generate("Extract entities", images=[img], json_mode=True)
 
     assert captured["format"] == "json"
+    assert captured["think"] is False
     assert captured["messages"][0]["images"] == [expected_b64]
     assert llm_utils_client._strip_json_fence(out) == '{"ok": true}'
 

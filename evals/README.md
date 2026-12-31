@@ -1,6 +1,6 @@
 # Evaluation Golden Set
 
-Reference benchmark folder for evaluating the Multimodal Graph-RAG Document Chatbot (aligned with KG4VD / DLVQA from `RAG.pdf`).
+Reference benchmark folder for evaluating the Multimodal Graph-RAG Document Chatbot.
 
 ## Target Phase 1 Split (50 Questions)
 
@@ -33,7 +33,7 @@ Each line is one valid JSON object:
 ## Planned Metrics
 
 - **Retrieval:** Page `Hit@10`
-- **Generation (KG4VD):** Answer Fact Precision, Recall, and F1
+- **Generation:** Answer Fact Precision, Recall, and F1
 - **Safety:** Correct refusal rate on `unanswerable` / injection prompts
 
 ## Notes

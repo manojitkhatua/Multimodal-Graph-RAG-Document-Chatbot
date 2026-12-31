@@ -22,9 +22,7 @@ def _strip_json_fence(raw: str) -> str:
     return text
 
 
-def generate_text(
-    prompt: str,
-    *,
+def generate_text(prompt: str,*,
     system_prompt: str | None = None,
     temperature: float = 0.0,
 ) -> str:
@@ -62,7 +60,7 @@ def generate_json(
     system_prompt: str | None = None,
     temperature: float = 0.0,
 ) -> dict[str, Any]:
-    """Generate and parse a JSON object response (used for KG4VD extract/reflect/analyze)."""
+    """Generate and parse a JSON object response (for extract, reflect, and analyze tasks)."""
     raw = get_container().llm.generate(
         prompt,
         images=images,
@@ -71,7 +69,12 @@ def generate_json(
         json_mode=True,
     )
     cleaned = _strip_json_fence(raw)
-    parsed = json.loads(cleaned)
+    try:
+        parsed = json.loads(cleaned)
+    except json.JSONDecodeError:
+        from json_repair import loads as repair_loads
+
+        parsed = repair_loads(cleaned)
     if not isinstance(parsed, dict):
         raise ValueError(f"Expected JSON object from LLM, got {type(parsed).__name__}.")
     return parsed

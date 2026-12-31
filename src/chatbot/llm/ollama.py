@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import base64
+import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +52,7 @@ class OllamaMultimodalLLM:
         system_prompt: str | None = None,
         temperature: float = 0.0,
         json_mode: bool = False,
+        think: bool = False,
     ) -> str:
         """Send a chat completion request to the local Ollama server."""
         messages: list[dict[str, Any]] = []
@@ -65,6 +68,7 @@ class OllamaMultimodalLLM:
             "model": self.model,
             "messages": messages,
             "stream": False,
+            "think": think,
             "options": {
                 "temperature": temperature,
                 "num_ctx": self.num_ctx,
@@ -82,6 +86,46 @@ class OllamaMultimodalLLM:
         if not isinstance(message, dict) or not isinstance(message.get("content"), str):
             raise RuntimeError(f"Unexpected Ollama /api/chat response: {data}")
         return message["content"]
+
+    def generate_stream(
+        self,
+        prompt: str,
+        images: list[Path] | None = None,
+        *,
+        system_prompt: str | None = None,
+        temperature: float = 0.0,
+        think: bool = False,
+    ) -> Iterator[str]:
+        """Stream text tokens from Ollama /api/chat as NDJSON chunks arrive."""
+        messages: list[dict[str, Any]] = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+
+        user_message: dict[str, Any] = {"role": "user", "content": prompt}
+        if images:
+            user_message["images"] = [_encode_image_base64(Path(p)) for p in images]
+        messages.append(user_message)
+
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "stream": True,
+            "think": think,
+            "options": {
+                "temperature": temperature,
+                "num_ctx": self.num_ctx,
+            },
+        }
+        with _open_client(self.base_url, self.timeout_sec, self._transport) as client:
+            with client.stream("POST", "/api/chat", json=payload) as response:
+                response.raise_for_status()
+                for line in response.iter_lines():
+                    if not line:
+                        continue
+                    data = json.loads(line)
+                    chunk = data.get("message", {}).get("content", "")
+                    if chunk:
+                        yield str(chunk)
 
     def list_models(self) -> list[str]:
         """Return installed model names reported by Ollama /api/tags."""
@@ -105,7 +149,7 @@ class OllamaEmbeddingModel:
         model: str = "nomic-embed-text",
         *,
         timeout_sec: float = 120.0,
-        batch_size: int = 32,
+        batch_size: int = 128,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         if batch_size <= 0:

@@ -55,3 +55,27 @@ class RetrievalHit(BaseModel):
     text: str
     source: str
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class ReflectorFeedback(BaseModel):
+    """Structured reflector output guiding adaptive extraction rounds."""
+
+    summary: str = ""
+    per_component: list[dict[str, Any]] = Field(default_factory=list)
+    unresolved_regions: list[str] = Field(default_factory=list)
+    revision_targets: list[str] = Field(default_factory=list)
+    covered_components: list[str] = Field(default_factory=list)
+    stop_signal: int = Field(default=0, ge=0, le=1)
+
+
+class PageExtractionState(BaseModel):
+    """Initial and evolving state for adaptive extraction on a single page."""
+
+    source_file: str
+    page: int = Field(ge=1)
+    components: list[ParsedBlock] = Field(default_factory=list)
+    annotated_image_path: str | None = None
+    entities: list[GraphEntity] = Field(default_factory=list)
+    relations: list[GraphRelation] = Field(default_factory=list)
+    feedback: ReflectorFeedback = Field(default_factory=ReflectorFeedback)
+    round_num: int = Field(default=0, ge=0)

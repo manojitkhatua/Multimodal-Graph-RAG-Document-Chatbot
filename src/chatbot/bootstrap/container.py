@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
+from pathlib import Path
 
 from chatbot.config import Settings, get_settings
 from chatbot.graph import GraphStore, InMemoryKnowledgeGraph
@@ -14,6 +15,8 @@ from chatbot.llm import (
     OllamaEmbeddingModel,
     OllamaMultimodalLLM,
 )
+from chatbot.retrieval import LocalVectorIndex, load_graph_json
+from chatbot.schemas.documents import GraphEntity, GraphRelation
 
 
 @dataclass
@@ -25,11 +28,47 @@ class AppContainer:
     graph_store: GraphStore
     llm: MultimodalLLM
     embedding_model: EmbeddingModel
+    _vector_index: LocalVectorIndex | None = field(default=None, repr=False)
+    _legal_graph: tuple[dict[str, GraphEntity], list[GraphRelation]] | None = field(
+        default=None, repr=False
+    )
 
     def ensure_data_dirs(self) -> None:
         """Create local raw/processed directories if they do not exist yet."""
         self.settings.data_raw_dir.mkdir(parents=True, exist_ok=True)
         self.settings.data_processed_dir.mkdir(parents=True, exist_ok=True)
+
+    def raw_dir(self) -> Path:
+        """Resolve data/raw safely even when launched from a subdirectory."""
+        configured = self.settings.data_raw_dir
+        if configured.is_absolute() or configured.exists():
+            return configured
+        repo_root = Path(__file__).resolve().parents[3]
+        candidate = repo_root / configured
+        return candidate if candidate.exists() else configured
+
+    def processed_dir(self) -> Path:
+        """Resolve data/processed safely even when launched from a subdirectory."""
+        configured = self.settings.data_processed_dir
+        if configured.is_absolute() or configured.exists():
+            return configured
+        repo_root = Path(__file__).resolve().parents[3]
+        candidate = repo_root / configured
+        return candidate if candidate.exists() else configured
+
+    def get_vector_index(self) -> LocalVectorIndex:
+        """Lazily load the local numpy vector index from data/processed/vector_index."""
+        if self._vector_index is None:
+            index_dir = self.processed_dir() / "vector_index"
+            self._vector_index = LocalVectorIndex.load(index_dir)
+        return self._vector_index
+
+    def get_legal_graph(self) -> tuple[dict[str, GraphEntity], list[GraphRelation]]:
+        """Lazily load the persisted JSON knowledge graph from data/processed."""
+        if self._legal_graph is None:
+            graph_path = self.processed_dir() / "legal_kg.json"
+            self._legal_graph = load_graph_json(graph_path)
+        return self._legal_graph
 
 
 def build_container(settings: Settings | None = None) -> AppContainer:
