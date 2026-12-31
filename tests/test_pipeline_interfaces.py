@@ -6,6 +6,7 @@ import pytest
 
 from chatbot.graph import InMemoryKnowledgeGraph
 from chatbot.ingestion import MinerUParser, chunk_blocks
+from chatbot.ingestion.base import _extract_block_text, _map_block_type
 from chatbot.retrieval import rrf_fuse
 from chatbot.schemas.documents import (
     ContentBlockType,
@@ -16,10 +17,19 @@ from chatbot.schemas.documents import (
 )
 
 
-def test_mineru_parser_is_honest_stub() -> None:
+def test_mineru_parser_raises_for_missing_file() -> None:
     parser = MinerUParser()
-    with pytest.raises(NotImplementedError):
-        parser.parse(Path("data/raw/sample.pdf"), Path("data/processed"))
+    with pytest.raises(FileNotFoundError):
+        parser.parse(Path("data/raw/does_not_exist.pdf"), Path("data/processed"))
+
+
+def test_mineru_helpers_flatten_spans_and_map_types() -> None:
+    raw = [{"type": "text", "content": "Hello", "styles": []}, {"type": "text", "content": "World"}]
+    assert _extract_block_text(raw) == "Hello World"
+    assert _map_block_type("table_body") == ContentBlockType.TABLE
+    assert _map_block_type("image_caption") == ContentBlockType.IMAGE
+    assert _map_block_type("interline_equation") == ContentBlockType.EQUATION
+    assert _map_block_type("paragraph_title") == ContentBlockType.TEXT
 
 
 def test_chunk_blocks_splits_text_and_keeps_table_intact() -> None:

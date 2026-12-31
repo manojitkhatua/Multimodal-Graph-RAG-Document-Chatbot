@@ -23,7 +23,11 @@ class GraphStore(Protocol):
         """Insert or update entities and relations."""
         ...
 
-    def query_neighbors(self, entity_id: str, limit: int = 10) -> list[tuple[GraphRelation, GraphEntity]]:
+    def query_neighbors(
+        self,
+        entity_id: str,
+        limit: int = 10,
+    ) -> list[tuple[GraphRelation, GraphEntity]]:
         """Return outgoing relations and neighbor entities for entity_id."""
         ...
 

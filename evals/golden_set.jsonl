@@ -1,0 +1,5 @@
+{"id": "q001", "mode": "local_lookup", "modality": "text", "question": "", "expected_answer": "", "supporting_facts": [], "evidence_files": [], "evidence_pages": [], "status": "template"}
+{"id": "q002", "mode": "visual_table", "modality": "table", "question": "", "expected_answer": "", "supporting_facts": [], "evidence_files": [], "evidence_pages": [], "status": "template"}
+{"id": "q003", "mode": "multi_hop", "modality": "mixed", "question": "", "expected_answer": "", "supporting_facts": [], "evidence_files": [], "evidence_pages": [], "status": "template"}
+{"id": "q004", "mode": "document_level", "modality": "mixed", "question": "", "expected_answer": "", "supporting_facts": [], "evidence_files": [], "evidence_pages": [], "status": "template"}
+{"id": "q005", "mode": "unanswerable", "modality": "text", "question": "", "expected_answer": "", "supporting_facts": [], "evidence_files": [], "evidence_pages": [], "status": "template"}

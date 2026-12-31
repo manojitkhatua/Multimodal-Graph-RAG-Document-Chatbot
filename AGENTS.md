@@ -25,10 +25,20 @@ Instructions for AI coding agents working in this repository (Google Antigravity
 |-- pyproject.toml            # Dependencies, pytest, and ruff config
 |-- .env.example              # Safe environment variable template
 |-- .gitignore                # Ignores .env, venvs, caches, and local data
+|-- .dockerignore             # Excludes secrets, .agents, venvs, and local data
+|-- Challenges faced.txt      # Protected read-only project challenge log
+|-- RAG.pdf                   # Reference paper (KG4VD, arXiv:2606.28780v2)
 |-- .agents/
 |   |-- hooks.json            # Antigravity PreToolUse security hook config
 |   `-- scripts/
 |       `-- safety_hook.py    # Blocks git, deletions, DB ops, secrets, and escapes
+|-- deploy/
+|   |-- Dockerfile            # Non-root Python 3.13 + uv runtime image
+|   |-- compose.yaml          # Localhost-bound, read-only root Docker Compose
+|   `-- README.md             # Docker build/run commands
+|-- evals/
+|   |-- golden_set.jsonl      # Evaluation golden set (JSONL template)
+|   `-- README.md             # Target split, schema, and KG4VD metrics
 |-- data/
 |   |-- raw/                  # Local uploaded documents (git-ignored)
 |   `-- processed/            # Local processed outputs (git-ignored)
@@ -37,18 +47,28 @@ Instructions for AI coding agents working in this repository (Google Antigravity
 |   |-- config.py             # Pydantic Settings loaded from env / .env
 |   |-- logging.py            # Basic logging setup
 |   |-- api/routes.py         # /api/v1/chat (guarded) and /api/v1/ingest stubs
-|   |-- schemas/models.py     # Shared Pydantic request/response models
+|   |-- bootstrap/
+|   |   |-- container.py      # Central AppContainer and get_container()
+|   |   `-- startup.py        # App init and FastAPI lifespan hooks
+|   |-- schemas/
+|   |   |-- models.py         # Shared Pydantic API request/response models
+|   |   `-- documents.py      # ParsedBlock, GraphEntity, GraphRelation, RetrievalHit
 |   |-- guardrails/
 |   |   |-- input_guard.py    # Query validation and prompt-injection checks
 |   |   |-- upload_guard.py   # Filename, extension, size, and path checks
 |   |   `-- output_guard.py   # Secret, token, and PII redaction
-|   |-- ingestion/            # Document, image, and table parsing (placeholder)
-|   |-- graph/                # Entity/relation extraction and graph store (placeholder)
-|   |-- retrieval/            # Hybrid vector and graph retrieval (placeholder)
-|   `-- llm/                  # LLM and VLM provider wrappers (placeholder)
+|   |-- ingestion/base.py     # Local MinerU 4.x parser adapter and chunk_blocks()
+|   |-- graph/base.py         # Graph protocols and InMemoryKnowledgeGraph
+|   |-- retrieval/base.py     # HybridRetriever and Reciprocal Rank Fusion (RRF)
+|   |-- llm/
+|   |   |-- base.py           # MultimodalLLM and EmbeddingModel protocols
+|   |   `-- ollama.py         # Local Ollama chat/vision and embedding clients
+|   `-- llm_utils/client.py   # Direct one-import helpers for local Ollama calls
 `-- tests/
-    |-- test_health.py        # Smoke tests for /health and 501 placeholders
-    `-- test_guardrails.py    # App-level guardrail unit tests
+    |-- test_health.py              # Smoke tests for /health and 501 placeholders
+    |-- test_guardrails.py          # App-level guardrail unit tests
+    |-- test_ollama_client.py       # Mocked Ollama client unit tests
+    `-- test_pipeline_interfaces.py # MinerU helpers, chunking, graph, and RRF tests
 ```
 
 ## Current API Endpoints
@@ -101,13 +121,25 @@ python -m compileall -q src tests
 - Other coding agents that do not run Antigravity hooks must still obey every rule in this file.
 - If a hook blocks an action, do not attempt workarounds, alternate commands, or scripts to bypass it. Stop and ask the user.
 
+## Minimalism and Anti-Overengineering (Ponytail)
+
+All coding agents (Antigravity, Codex, ChatGPT, Claude Code, Cursor, Cloudflare Agents tooling) should write the smallest change that fully solves the task:
+
+1. Check whether the feature or abstraction actually needs to exist right now.
+2. Reuse code already in this repository before adding new helpers or layers.
+3. Prefer Python standard library over adding new packages.
+4. Prefer native platform/framework features over custom wrappers.
+5. Prefer already-installed dependencies (`fastapi`, `pydantic`, `httpx`, `mineru`, `pypdfium2`).
+6. Keep implementations flat and readable; avoid speculative abstractions and extra indirection.
+7. Never cut security, input validation, path containment, error handling, or data-loss safeguards in the name of minimalism.
+
 ## Coding Rules and Guardrails
 
 - **Repo language:** Keep all code, comments, docstrings, configs, and documentation in English.
 - **Scope:** Make minimal, targeted changes. Do not refactor unrelated modules.
-- **Vendor neutrality:** Do not lock in or install LLM, vector DB, or graph DB SDKs unless explicitly requested.
-- **Modularity:** Place security checks (input validation, prompt-injection defense, upload checks, output/PII filters) under `src/chatbot/guardrails/`.
+- **Vendor neutrality:** Do not lock in or install LLM, vector DB, or graph DB SDKs unless explicitly requested. Local runtime uses Ollama (`qwen3.5:4b`, `nomic-embed-text`) via `httpx`.
+- **Modularity:** Place security checks under `src/chatbot/guardrails/` and direct Ollama calls under `src/chatbot/llm_utils/`.
 - **Secrets:** Never hardcode credentials, API keys, or commit `.env` files. Add only empty placeholders to `.env.example`.
 - **Honest stubs:** Keep unimplemented endpoints returning `501` until real logic exists. Do not return fake RAG answers.
 - **Data hygiene:** Never commit real documents or generated artifacts into `data/raw/` or `data/processed/`.
-- **Verification:** After edits, run `uv run pytest` and `uv run ruff check .` when installed. Always report clearly which checks actually ran and which did not.
+- **Verification:** After edits, run `chatbotenv\Scripts\python.exe -m pytest` (and `chatbotenv\Scripts\ruff.exe check <changed paths>`). Always report clearly which checks actually ran and which did not.

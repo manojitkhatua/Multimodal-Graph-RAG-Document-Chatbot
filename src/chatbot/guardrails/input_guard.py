@@ -34,7 +34,10 @@ _PROMPT_INJECTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ),
     (
         "role_delimiter_injection",
-        re.compile(r"(<\|im_start\|>|<\|system\|>|<\|endoftext\|>|###\s*system\s*:)", re.IGNORECASE),
+        re.compile(
+            r"(<\|im_start\|>|<\|system\|>|<\|endoftext\|>|###\s*system\s*:)",
+            re.IGNORECASE,
+        ),
     ),
 ]
 
