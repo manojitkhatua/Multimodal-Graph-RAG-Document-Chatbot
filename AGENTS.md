@@ -27,7 +27,6 @@ Instructions for AI coding agents working in this repository (Google Antigravity
 |-- .gitignore                # Ignores .env, venvs, caches, and local data
 |-- .dockerignore             # Excludes secrets, .agents, venvs, and local data
 |-- Challenges faced.txt      # Protected read-only project challenge log
-|-- RAG.pdf                   # Reference paper (KG4VD, arXiv:2606.28780v2)
 |-- .agents/
 |   |-- hooks.json            # Antigravity PreToolUse security hook config
 |   `-- scripts/
@@ -38,7 +37,7 @@ Instructions for AI coding agents working in this repository (Google Antigravity
 |   `-- README.md             # Docker build/run commands
 |-- evals/
 |   |-- golden_set.jsonl      # Evaluation golden set (JSONL template)
-|   `-- README.md             # Target split, schema, and KG4VD metrics
+|   `-- README.md             # Target split, schema, and evaluation metrics
 |-- data/
 |   |-- raw/                  # Local uploaded documents (git-ignored)
 |   `-- processed/            # Local processed outputs (git-ignored)
